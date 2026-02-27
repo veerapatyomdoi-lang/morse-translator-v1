@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Morse Translator Ultimate</title>
+
+<style>
+
+body{
+
+    margin:0;
+
+    font-family:system-ui,sans-serif;
+
+    background:#0f172a;
+
+    color:white;
+
+    display:flex;
+
+    flex-direction:column;
+
+    align-items:center;
+
+    padding:30px;
+
+    transition:0.3s;
+
+}
+
+h1{margin-bottom:20px;text-align:center;}
+
+textarea{
+
+    width:90%;
+
+    max-width:600px;
+
+    height:110px;
+
+    padding:15px;
+
+    margin:10px 0;
+
+    border-radius:10px;
+
+    border:none;
+
+    resize:none;
+
+    font-size:16px;
+
+    outline:none;
+
+    transition:0.3s;
+
+}
+
+textarea.processing{
+
+    box-shadow:0 0 20px #38bdf8;
+
+}
+
+button{
+
+    padding:10px 18px;
+
+    margin:6px;
+
+    border:none;
+
+    border-radius:8px;
+
+    background:#38bdf8;
+
+    color:white;
+
+    cursor:pointer;
+
+    transition:0.2s;
+
+}
+
+button:hover{transform:scale(1.05);}
+
+#toast{
+
+    position:fixed;
+
+    bottom:20px;
+
+    background:#22c55e;
+
+    padding:10px 20px;
+
+    border-radius:20px;
+
+    opacity:0;
+
+    transition:0.4s;
+
+}
+
+#counter{
+
+    font-size:14px;
+
+    opacity:0.8;
+
+}
+
+#counter.limit{
+
+    color:#ef4444;
+
+    font-weight:bold;
+
+}
+
+.light{
+
+    background:#f1f5f9;
+
+    color:#0f172a;
+
+}
+
+.light textarea{
+
+    background:white;
+
+    color:black;
+
+}
+
+.lang-switch{
+
+    position:fixed;
+
+    top:15px;
+
+    right:15px;
+
+    display:flex;
+
+    gap:6px;
+
+    flex-wrap:wrap;
+
+}
+
+.lang-switch button{
+
+    padding:6px 10px;
+
+    font-size:12px;
+
+}
+
+.rtl{
+
+    direction:rtl;
+
+}
+
+/* ===== NEW: Vibration Toggle ===== */
+
+.vibrate-toggle{
+
+    margin-top:15px;
+
+    font-size:14px;
+
+    opacity:0.9;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="lang-switch">
+
+  <button onclick="setLanguage('en')">EN</button>
+
+  <button onclick="setLanguage('th')">TH</button>
+
+  <button onclick="setLanguage('jp')">JP</button>
+
+  <button onclick="setLanguage('ar')">AR</button>
+
+</div>
+
+<h1 id="title">Morse Translator</h1>
+
+<textarea id="input" placeholder="Type text or Morse (. - /)"></textarea>
+
+<div id="counter">0 / 500</div>
+
+<div>
+
+<button id="translateBtn" onclick="translateText()">Translate</button>
+
+<button id="copyBtn" onclick="copyResult()">Copy</button>
+
+<button id="themeBtn" onclick="toggleMode()">Light / Dark</button>
+
+</div>
+
+<!-- ✅ NEW Toggle -->
+
+<div class="vibrate-toggle">
+
+  <label>
+
+    <input type="checkbox" id="vibrateToggle">
+
+    <span id="vibrateLabel">🔔 Vibration</span>
+
+  </label>
+
+</div>
+
+<textarea id="output" placeholder="Result..." readonly></textarea>
+
+<div style="margin-top:15px;text-align:center;">
+
+  <label id="speedText">⚡ Speed: <span id="speedLabel">3</span></label><br>
+
+  <input type="range" id="speedControl" min="1" max="5" value="3">
+
+</div>
+
+<div id="toast">✔ Copied!</div>
+
+<script>
+
+/* ===== VIBRATION STATE ===== */
+
+let vibrationEnabled = localStorage.getItem("vibrationEnabled");
+
+if(vibrationEnabled === null){
+
+    vibrationEnabled = true;
+
+}else{
+
+    vibrationEnabled = vibrationEnabled === "true";
+
+}
+
+const vibrateToggle = document.getElementById("vibrateToggle");
+
+vibrateToggle.checked = vibrationEnabled;
+
+vibrateToggle.addEventListener("change",()=>{
+
+    vibrationEnabled = vibrateToggle.checked;
+
+    localStorage.setItem("vibrationEnabled",vibrationEnabled);
+
+});
+
+/* ===== EXISTING SYSTEM ===== */
+
+const maxLength=500;
+
+const inputArea=document.getElementById("input");
+
+const counter=document.getElementById("counter");
+
+inputArea.addEventListener("input",()=>{
+
+    const length=inputArea.value.length;
+
+    counter.textContent=length+" / "+maxLength;
+
+    if(length>maxLength){
+
+        counter.classList.add("limit");
+
+    }else{
+
+        counter.classList.remove("limit");
+
+    }
+
+});
+
+const morse={
+
+A:".-",B:"-...",C:"-.-.",D:"-..",E:".",
+
+F:"..-.",G:"--.",H:"....",I:"..",J:".---",
+
+K:"-.-",L:".-..",M:"--",N:"-.",O:"---",
+
+P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",
+
+U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",
+
+Z:"--..",
+
+0:"-----",1:".----",2:"..---",3:"...--",
+
+4:"....-",5:".....",6:"-....",7:"--...",
+
+8:"---..",9:"----."
+
+};
+
+const reverse=Object.fromEntries(
+
+Object.entries(morse).map(([k,v])=>[v,k])
+
+);
+
+let isTyping=false;
+
+let fullText="";
+
+let typingTimeout=null;
+
+let lastTap=0;
+
+let speedLevel=3;
+
+const speedMap={1:4.0,2:2.5,3:1.5,4:0.7,5:0.35};
+
+const speedControl=document.getElementById("speedControl");
+
+const speedLabel=document.getElementById("speedLabel");
+
+speedControl.addEventListener("input",()=>{
+
+    speedLabel.textContent=speedControl.value;
+
+    speedLevel=speedControl.value;
+
+});
+
+function translateText(){
+
+    const input=inputArea.value.trim();
+
+    const output=document.getElementById("output");
+
+    if(!input || input.length>maxLength) return;
+
+    output.value="";
+
+    output.classList.add("processing");
+
+    let result="";
+
+    if(/^[.\-\/\s]+$/.test(input)){
+
+        result=input.split(" ").map(code=>{
+
+            if(code==="/") return " ";
+
+            return reverse[code]||"";
+
+        }).join("");
+
+    }else{
+
+        result=input.toUpperCase().split("").map(char=>{
+
+            if(char===" ") return "/";
+
+            return morse[char]||"";
+
+        }).join(" ");
+
+    }
+
+    showTyping(result,output);
+
+}
+
+function showTyping(text,element){
+
+    element.value="";
+
+    fullText=text;
+
+    isTyping=true;
+
+    let i=0;
+
+    function type(){
+
+        if(i<text.length){
+
+            const char=text[i];
+
+            element.value+=char;
+
+            vibrateChar(char);
+
+            i++;
+
+            typingTimeout=setTimeout(type,getDelay(char));
+
+        }else{
+
+            isTyping=false;
+
+            element.classList.remove("processing");
+
+        }
+
+    }
+
+    typingTimeout=setTimeout(type,150);
+
+}
+
+function getDelay(char){
+
+    const m=speedMap[speedLevel];
+
+    if(char===".") return 120*m;
+
+    if(char==="-") return 320*m;
+
+    if(char==="/") return 450*m;
+
+    return 40*m;
+
+}
+
+/* ✅ UPDATED vibrateChar */
+
+function vibrateChar(char){
+
+    if(!navigator.vibrate || !vibrationEnabled) return;
+
+    const m=speedMap[speedLevel];
+
+    if(char===".") navigator.vibrate(80*m);
+
+    else if(char==="-") navigator.vibrate(250*m);
+
+}
+
+function skipTyping(){
+
+    if(isTyping){
+
+        clearTimeout(typingTimeout);
+
+        document.getElementById("output").value=fullText;
+
+        isTyping=false;
+
+        document.getElementById("output").classList.remove("processing");
+
+    }
+
+}
+
+document.getElementById("output").addEventListener("dblclick",skipTyping);
+
+function copyResult(){
+
+    const output=document.getElementById("output");
+
+    if(!output.value) return;
+
+    navigator.clipboard.writeText(output.value);
+
+    const toast=document.getElementById("toast");
+
+    toast.style.opacity=1;
+
+    setTimeout(()=>toast.style.opacity=0,1500);
+
+}
+
+function toggleMode(){
+
+    document.body.classList.toggle("light");
+
+}
+
+/* ===== LANGUAGE SYSTEM (เพิ่ม label สั่น) ===== */
+
+const translations={
+
+en:{title:"Morse Translator",translate:"Translate",copy:"Copy",theme:"Light / Dark",speed:"⚡ Speed:",vibrate:"🔔 Vibration"},
+
+th:{title:"เครื่องแปลรหัสมอร์ส",translate:"แปลข้อความ",copy:"คัดลอก",theme:"โหมดสว่าง / มืด",speed:"⚡ ความเร็ว:",vibrate:"🔔 ระบบสั่น"},
+
+jp:{title:"モールス信号翻訳機",translate:"翻訳する",copy:"コピー",theme:"ライト / ダーク",speed:"⚡ 速度:",vibrate:"🔔 バイブレーション"},
+
+ar:{title:"مترجم شفرة مورس",translate:"ترجمة",copy:"نسخ",theme:"فاتح / داكن",speed:"⚡ السرعة:",vibrate:"🔔 الاهتزاز"}
+
+};
+
+function setLanguage(lang){
+
+    const t=translations[lang];
+
+    document.getElementById("title").textContent=t.title;
+
+    document.getElementById("translateBtn").textContent=t.translate;
+
+    document.getElementById("copyBtn").textContent=t.copy;
+
+    document.getElementById("themeBtn").textContent=t.theme;
+
+    document.getElementById("speedText").childNodes[0].nodeValue=t.speed+" ";
+
+    document.getElementById("vibrateLabel").textContent=t.vibrate;
+
+}
+
+</script>
+
+</body>
+
+</html>
+    
+  </body>
+  
+</html>
